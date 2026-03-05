@@ -1,0 +1,26 @@
+TODO: 
+DONE) Import real photos
+DONE) Finish design for comments, likes and shares
+DONE) Add working time span
+DONE) Add working time
+DONE) Press on an article to get a quick summary (the of the other articles compresses a bit)
+DONE) The header looks empty, maybe add a search feature
+DONE) Fix it so it would show all the possible articles
+DONE) Add a useAPI hook to not reuse a lot of the code
+DONE) Press again to go to a link
+DONE) Optimisation functionality (useMemo, callbacks and the like)
+DONE) Add limit to words in summaries
+
+1) Make the NewsSummary component have a different appearance depending on the use case
+3) Add like, comment, share and save functionality
+5) Fix time
+
+
+
+Fix later:
+DONE) Don't copy the api structure of the api in graphql, take what you need yourself
+DONE) Do not leave unused imports
+3) Comments are not neccesary if you have clean code
+4) Go to symfony, it will probably have its own implementations of folder structure
+5) Pass Navigation in a callback
+6) Use a formater and debugger
