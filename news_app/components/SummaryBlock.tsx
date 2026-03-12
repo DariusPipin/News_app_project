@@ -1,16 +1,27 @@
-import { View, Text, Pressable, Image, StyleSheet, Linking, Alert } from "react-native"
+import { View, Text, Pressable, Image, StyleSheet, Linking, Alert, Share } from "react-native"
 import {LinearGradient} from 'react-native-linear-gradient';
 import React, { memo, useCallback } from 'react';
 
+import { getRelativeTimeString } from '../utils/relativeTime';
+import { useNewsState } from '../Screens/NewsStateProvider';
+
 interface Summary {
+    id: string;
     title?: string,
     image?: string | null,
     publish_date?: string,
     url?: string,
     text?: string,
+    onPressComments?: (articleId: string) => void,
 }
 
-function SummaryBlockComponent({title, image, publish_date, url, text }: Summary) {
+const ACTIVE_ICON_BG = 'rgb(200, 220, 245)';
+
+function SummaryBlockComponent({ id, title, image, publish_date, url, text, onPressComments }: Summary) {
+    const { likedArticleIds, savedArticleIds, toggleLike, toggleSave } = useNewsState();
+
+    const relativeTime = publish_date ? getRelativeTimeString(publish_date) : '';
+
     const goToArticle = useCallback(async () => {
         if (url) {
             try {
@@ -21,8 +32,19 @@ function SummaryBlockComponent({title, image, publish_date, url, text }: Summary
         } else {
             Alert.alert('Article not found')
         }
-    }, [url])
+    }, [url]);
 
+    const handleShare = useCallback(() => {
+        Share.share({
+            title: title ?? 'Article',
+            url: url ?? '',
+            message: title && url ? `${title}\n${url}` : url ?? title ?? '',
+        }).catch(() => {});
+    }, [title, url]);
+
+    const isLiked = id ? likedArticleIds.has(id) : false;
+    const isSaved = id ? savedArticleIds.has(id) : false;
+    const likeCount = id && likedArticleIds.has(id) ? 1 : 0;
 
     return (
         <View style={styles.container}>
@@ -30,7 +52,7 @@ function SummaryBlockComponent({title, image, publish_date, url, text }: Summary
                 <Text style={styles.title}>
                     {title}
                 </Text>
-                <Text style={styles.published_text}>Published 1 hour ago</Text>
+                <Text style={styles.published_text}>Published {relativeTime || '—'}</Text>
             </View>
             <View style={styles.imageContainer}>
                 <Image
@@ -66,23 +88,30 @@ function SummaryBlockComponent({title, image, publish_date, url, text }: Summary
                 </View>
                     
                 <View style={styles.actionButtons}>
-                    <Pressable style={styles.comment_button}>
+                    <Pressable style={styles.comment_button} onPress={() => onPressComments?.(id)}>
                         <Text style={styles.comments_text}>
                             Comments
                         </Text>
                     </Pressable>
-                    <Image
-                        source={require('../assets/Like.png')}
-                        style={styles.mini_button}
-                    />
-                    <Image
-                        source={require('../assets/Share.png')}
-                        style={styles.mini_button}
-                    />
-                    <Image
-                        source={require('../assets/Folder.png')}
-                        style={styles.mini_button}
-                    />
+                    <Pressable onPress={() => id && toggleLike(id)} style={[styles.iconWrap, styles.iconWrapLike, isLiked && { backgroundColor: ACTIVE_ICON_BG }]}>
+                        <Text style={styles.likeCountText}>{likeCount}</Text>
+                        <Image
+                            source={require('../assets/Like.png')}
+                            style={styles.mini_button}
+                        />
+                    </Pressable>
+                    <Pressable onPress={handleShare} style={[styles.iconWrap, styles.iconWrapFixed]}>
+                        <Image
+                            source={require('../assets/Share.png')}
+                            style={styles.mini_button}
+                        />
+                    </Pressable>
+                    <Pressable onPress={() => id && toggleSave(id)} style={[styles.iconWrap, styles.iconWrapFixed, isSaved && { backgroundColor: ACTIVE_ICON_BG }]}>
+                        <Image
+                            source={require('../assets/Folder.png')}
+                            style={styles.mini_button}
+                        />
+                    </Pressable>
                 </View>
             </View>
         </View>
@@ -156,6 +185,28 @@ const styles = StyleSheet.create({
         width: 30,
         height: 30,
     },
+    iconWrap: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 4,
+        borderRadius: 6,
+        gap: 4,
+    },
+    iconWrapFixed: {
+        minWidth: 36,
+        width: 36,
+    },
+    iconWrapLike: {
+        minWidth: 44,
+        width: 44,
+    },
+    likeCountText: {
+        fontSize: 11,
+        color: 'gray',
+        minWidth: 14,
+        textAlign: 'center',
+    },
     comments_text: {
         fontSize: 20,
         color: 'rgb(141, 141, 141)'
@@ -176,10 +227,12 @@ const styles = StyleSheet.create({
 
 export const SummaryBlock = memo(SummaryBlockComponent, (prevProps, nextProps) => {
     return (
+        prevProps.id === nextProps.id &&
         prevProps.title === nextProps.title &&
         prevProps.image === nextProps.image &&
         prevProps.publish_date === nextProps.publish_date &&
         prevProps.url === nextProps.url &&
-        prevProps.text === nextProps.text
+        prevProps.text === nextProps.text &&
+        prevProps.onPressComments === nextProps.onPressComments
     );
 });

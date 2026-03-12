@@ -16,13 +16,20 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Home } from './Screens/Home';
 import { NewsSummary } from './Screens/NewsSummary';
+import { Saved } from './Screens/Saved';
+import { Comments } from './Screens/Comments';
 import { NewsStateProvider } from './Screens/NewsStateProvider';
 
 export type RootStackParamList = {
   'Home': undefined,
   'NewsSummary': {
     id: string
-  }
+  },
+  'Saved': undefined,
+  'Comments': {
+    articleId: string;
+    articleTitle?: string;
+  },
 }
 
 const Stack = createNativeStackNavigator<RootStackParamList>()
@@ -43,6 +50,8 @@ function App() {
             >
               <Stack.Screen name="Home" component={Home} />
               <Stack.Screen name="NewsSummary" component={NewsSummary} />
+              <Stack.Screen name="Saved" component={Saved} />
+              <Stack.Screen name="Comments" component={Comments} />
             </Stack.Navigator>
           </NavigationContainer>
         </NewsStateProvider>

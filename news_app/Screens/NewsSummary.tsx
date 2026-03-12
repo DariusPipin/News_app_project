@@ -1,12 +1,11 @@
-import { Text, View, Pressable, StyleSheet, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { RootStackParamList } from "../App";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RouteProp } from "@react-navigation/native";
 
 import { SummaryHeader } from "../components/SummaryHeader";
-import { FlatList } from "react-native";
-import { useCallback, useMemo } from "react";
+import { FlatList, ViewToken, StyleSheet } from "react-native";
+import { useCallback, useMemo, useEffect, useRef } from "react";
 
 import { SummaryBlock } from "../components/SummaryBlock"
 import { useNewsState } from "./NewsStateProvider";
@@ -20,20 +19,30 @@ type NewsItem = {
     id: string,
     title: string,
     image: string | null,
-    publish_date: string
+    publish_date: string,
+    url?: string,
 }
 
+const VIEWABILITY_CONFIG = {
+    itemVisiblePercentThreshold: 50,
+};
+
 export function NewsSummary({ navigation, route }: {navigation: NewsSummaryScreenNavigationProp, route: NewsSummaryRouteProp}) {
-    const { apiData } = useNewsState();
-    
-    const data = apiData?.simplified ?? [];
+    const { apiData, sortedArticles, markScrollPastSeen, markSeen } = useNewsState();
+    const articleId = route.params.id;
+
+    useEffect(() => {
+        markSeen(articleId);
+    }, [articleId, markSeen]);
+
+    const data = sortedArticles;
 
     const info = useMemo(() => {
         if (apiData?.simplified) {
-            return apiData.simplified.find(news => news.id === route.params.id);
+            return apiData.simplified.find((news) => news.id === articleId);
         }
         return undefined;
-    }, [route.params.id, apiData?.simplified])
+    }, [articleId, apiData?.simplified]);
 
     const handleHomePress = useCallback(() => {
         navigation.navigate("Home");
@@ -49,29 +58,52 @@ export function NewsSummary({ navigation, route }: {navigation: NewsSummaryScree
 
     const renderItem = useCallback(({item}: {item: NewsItem}) => {
         return (
-            <NewsBlock 
-            title={item.title} 
-            uri={item.image} 
-            id={item.id}
-            publish_date={item.publish_date}
-            onPressSummary={handleItemPress}
-        />
-        )
-    }, [handleItemPress]);
+            <NewsBlock
+                title={item.title}
+                uri={item.image}
+                id={item.id}
+                publish_date={item.publish_date}
+                onPressSummary={handleItemPress}
+                url={item.url}
+                onPressComment={(id) =>
+                    navigation.navigate('Comments', {
+                        articleId: id,
+                        articleTitle: item.title,
+                    })
+                }
+            />
+        );
+    }, [handleItemPress, navigation]);
 
     const keyExtractor = useCallback((item: NewsItem) => item.id, []);
 
     const listHeaderComponent = useMemo(() => {
         return (
             <SummaryBlock
+                id={info?.id ?? ''}
                 title={info?.title}
                 image={info?.image}
                 text={info?.text}
                 url={info?.url}
                 publish_date={info?.publish_date}
+                onPressComments={(articleId) =>
+                    navigation.navigate('Comments', {
+                        articleId,
+                        articleTitle: info?.title,
+                    })
+                }
             />
         );
-    }, [info?.title, info?.image, info?.text, info?.url, info?.publish_date]);
+    }, [info?.id, info?.title, info?.image, info?.text, info?.url, info?.publish_date, navigation]);
+
+    const onViewableItemsChanged = useRef(
+        ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+            const ids = viewableItems
+                .map((v) => (v.item as NewsItem)?.id)
+                .filter((id): id is string => Boolean(id));
+            if (ids.length > 0) markScrollPastSeen(ids);
+        }
+    ).current;
 
     // const fetchData = async () => {
     //     const myQuery = `
@@ -131,6 +163,8 @@ export function NewsSummary({ navigation, route }: {navigation: NewsSummaryScree
             data={data}
             renderItem={renderItem}
             keyExtractor={keyExtractor}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={VIEWABILITY_CONFIG}
             removeClippedSubviews={true}
             maxToRenderPerBatch={5}
             windowSize={5}

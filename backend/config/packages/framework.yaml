@@ -1,0 +1,5 @@
+framework:
+    secret: '%env(default:APP_SECRET:change_me)%'
+    router:
+        utf8: true
+    http_method_override: false

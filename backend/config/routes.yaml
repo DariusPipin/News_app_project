@@ -1,0 +1,4 @@
+graphql:
+    path: /
+    controller: App\Controller\GraphQLController
+    methods: [POST]
