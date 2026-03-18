@@ -7,9 +7,10 @@ import {
     useCallback,
     ReactNode,
 } from 'react';
+import { seededShuffle, computeSeed } from '../utils/shuffle';
+
 const FETCH_INTERVAL_MS = 15 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 60 * 1000;
-const SORT_DEBOUNCE_MS = 500;
 /** Backend GraphQL endpoint. Use 10.0.2.2 for Android emulator; localhost/127.0.0.1 for iOS or host. */
 const API_BASE_URL = 'http://10.0.2.2:8000/';
 
@@ -29,10 +30,7 @@ interface news_block {
 
 interface NewsContextValue {
     apiData: news_block | undefined;
-    fetchError: string | null;
     sortedArticles: NewsArticle[];
-    markScrollPastSeen: (ids: string[]) => void;
-    markSeen: (id: string) => void;
     likedArticleIds: Set<string>;
     savedArticleIds: Set<string>;
     toggleLike: (id: string) => void;
@@ -43,67 +41,8 @@ interface NewsContextValue {
 
 const NewsStateContext = createContext<NewsContextValue | undefined>(undefined);
 
-function simpleHash(str: string): number {
-    let h = 0;
-    for (let i = 0; i < str.length; i++) {
-        h = ((h << 5) - h + str.charCodeAt(i)) | 0;
-    }
-    return Math.abs(h);
-}
-
-function seededShuffle<T>(array: T[], seed: number): T[] {
-    const result = [...array];
-    let s = seed;
-    for (let i = result.length - 1; i > 0; i--) {
-        s = (s * 1103515245 + 12345) & 0x7fffffff;
-        const j = s % (i + 1);
-        [result[i], result[j]] = [result[j], result[i]];
-    }
-    return result;
-}
-
-/** Single O(n) numeric seed from list (no long string). */
-function computeSeed(list: NewsArticle[]): number {
-    let seed = list.length;
-    for (const a of list) {
-        seed = ((seed << 5) - seed + simpleHash(a.id)) | 0;
-    }
-    return Math.abs(seed) & 0x7fffffff;
-}
-
-/** Partition pre-shuffled list into unseen / scrollPast / opened. No shuffle. */
-function partitionBySeen(
-    shuffledList: NewsArticle[],
-    scrollPastSeenIdsForSort: Set<string>,
-    openedArticleIdsForSort: Set<string>
-): NewsArticle[] {
-    if (shuffledList.length === 0) return [];
-    const unseen: NewsArticle[] = [];
-    const scrollPastOnly: NewsArticle[] = [];
-    const opened: NewsArticle[] = [];
-    for (const article of shuffledList) {
-        if (openedArticleIdsForSort.has(article.id)) opened.push(article);
-        else if (scrollPastSeenIdsForSort.has(article.id)) scrollPastOnly.push(article);
-        else unseen.push(article);
-    }
-    return [...unseen, ...scrollPastOnly, ...opened];
-}
-
 export const NewsStateProvider = ({ children }: { children: ReactNode }) => {
     const [apiData, setApiData] = useState<news_block>();
-    const [fetchError, setFetchError] = useState<string | null>(null);
-    const [scrollPastSeenIds, setScrollPastSeenIds] = useState<Set<string>>(
-        () => new Set()
-    );
-    const [openedArticleIds, setOpenedArticleIds] = useState<Set<string>>(
-        () => new Set()
-    );
-    const [scrollPastSeenIdsForSort, setScrollPastSeenIdsForSort] = useState<
-        Set<string>
-    >(() => new Set());
-    const [openedArticleIdsForSort, setOpenedArticleIdsForSort] = useState<
-        Set<string>
-    >(() => new Set());
     const [likedArticleIds, setLikedArticleIds] = useState<Set<string>>(
         () => new Set()
     );
@@ -114,8 +53,6 @@ export const NewsStateProvider = ({ children }: { children: ReactNode }) => {
         Record<string, string[]>
     >({});
     const [sortedArticles, setSortedArticles] = useState<NewsArticle[]>([]);
-    const shuffledListRef = useRef<NewsArticle[]>([]);
-
     const lastFetchTimeRef = useRef<number>(0);
     const fetchDataRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
@@ -141,7 +78,6 @@ export const NewsStateProvider = ({ children }: { children: ReactNode }) => {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
         try {
-            setFetchError(null);
             const response = await fetch(API_BASE_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -149,32 +85,17 @@ export const NewsStateProvider = ({ children }: { children: ReactNode }) => {
                 signal: controller.signal,
             });
             clearTimeout(timeoutId);
-
             const json = (await response.json()) as {
                 data?: news_block | null;
                 errors?: Array<{ message?: string }>;
             };
-
-            if (!response.ok) {
-                const message =
-                    json?.errors?.[0]?.message ?? `Request failed (${response.status})`;
-                setFetchError(message);
-                return;
+            if (!response.ok) throw new Error(json?.errors?.[0]?.message ?? `Request failed (${response.status})`);
+            if (json?.errors?.length) throw new Error(json.errors[0]?.message ?? 'GraphQL error');
+            if (!json?.data || typeof json.data !== 'object' || !Array.isArray(json.data.simplified)) {
+                throw new Error('Invalid response format');
             }
-            if (json?.errors?.length) {
-                setFetchError(json.errors[0]?.message ?? 'GraphQL error');
-                return;
-            }
-            if (
-                json?.data &&
-                typeof json.data === 'object' &&
-                Array.isArray(json.data.simplified)
-            ) {
-                setApiData(json.data);
-                lastFetchTimeRef.current = Date.now();
-            } else {
-                setFetchError('Invalid response format');
-            }
+            setApiData(json.data);
+            lastFetchTimeRef.current = Date.now();
         } catch (err) {
             clearTimeout(timeoutId);
             const message =
@@ -183,7 +104,7 @@ export const NewsStateProvider = ({ children }: { children: ReactNode }) => {
                         ? 'Request timed out'
                         : err.message
                     : 'Failed to load news';
-            setFetchError(message);
+            console.error(message);
         }
     }, [apiData]);
 
@@ -199,50 +120,14 @@ export const NewsStateProvider = ({ children }: { children: ReactNode }) => {
     }, []);
 
     useEffect(() => {
-        const timeoutId = setTimeout(() => {
-            setScrollPastSeenIdsForSort(new Set(scrollPastSeenIds));
-            setOpenedArticleIdsForSort(new Set(openedArticleIds));
-        }, SORT_DEBOUNCE_MS);
-        return () => clearTimeout(timeoutId);
-    }, [scrollPastSeenIds, openedArticleIds]);
-
-    useEffect(() => {
         const list = apiData?.simplified ?? [];
         if (list.length === 0) {
-            shuffledListRef.current = [];
             setSortedArticles([]);
             return;
         }
-        const shuffled = seededShuffle(list, computeSeed(list));
-        shuffledListRef.current = shuffled;
-        setSortedArticles(
-            partitionBySeen(shuffled, scrollPastSeenIdsForSort, openedArticleIdsForSort)
-        );
+        const shuffled = seededShuffle(list, computeSeed(list, (a) => a.id));
+        setSortedArticles(shuffled);
     }, [apiData?.simplified]);
-
-    useEffect(() => {
-        if (shuffledListRef.current.length === 0) return;
-        setSortedArticles(
-            partitionBySeen(
-                shuffledListRef.current,
-                scrollPastSeenIdsForSort,
-                openedArticleIdsForSort
-            )
-        );
-    }, [scrollPastSeenIdsForSort, openedArticleIdsForSort]);
-
-    const markScrollPastSeen = useCallback((ids: string[]) => {
-        if (ids.length === 0) return;
-        setScrollPastSeenIds((prev) => {
-            const next = new Set(prev);
-            ids.forEach((id) => next.add(id));
-            return next;
-        });
-    }, []);
-
-    const markSeen = useCallback((id: string) => {
-        setOpenedArticleIds((prev) => new Set(prev).add(id));
-    }, []);
 
     const toggleLike = useCallback((id: string) => {
         setLikedArticleIds((prev) => {
@@ -271,10 +156,7 @@ export const NewsStateProvider = ({ children }: { children: ReactNode }) => {
 
     const value: NewsContextValue = {
         apiData,
-        fetchError,
         sortedArticles,
-        markScrollPastSeen,
-        markSeen,
         likedArticleIds,
         savedArticleIds,
         toggleLike,

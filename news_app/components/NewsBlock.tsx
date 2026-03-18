@@ -2,7 +2,7 @@ import { View, Text, StyleSheet, Image, Pressable, Share } from 'react-native';
 import { memo, useCallback } from 'react';
 
 import { getRelativeTimeString } from '../utils/relativeTime';
-import { useNewsState } from '../Screens/NewsStateProvider';
+import { useNewsState } from './NewsStateProvider';
 
 export type Params = {
     title: string,
@@ -11,7 +11,7 @@ export type Params = {
     onPressSummary: (id: string) => void,
     id: string,
     url?: string | null,
-    onPressComment?: (id: string) => void,
+    onPressComment?: (id: string, title: string) => void,
 };
 
 const ACTIVE_ICON_BG = 'rgb(200, 220, 245)';
@@ -57,7 +57,7 @@ function NewsBlockComponent({
                         <Text>{timeText}</Text>
                         <View style={styles.iconsRow}>
                             <Pressable
-                                onPress={() => onPressComment?.(id)}
+                                onPress={() => onPressComment?.(id, title)}
                                 style={[styles.iconWrap, styles.iconWrapFixed]}
                             >
                                 <Image

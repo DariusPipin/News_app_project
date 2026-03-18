@@ -2,7 +2,7 @@ import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from "react-
 import { useCallback, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { useNewsState } from "./NewsStateProvider";
+import { useNewsState } from "../components/NewsStateProvider";
 import { RootStackParamList } from "../App";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RouteProp } from "@react-navigation/native";

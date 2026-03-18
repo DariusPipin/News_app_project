@@ -10,17 +10,30 @@ DONE) Add a useAPI hook to not reuse a lot of the code
 DONE) Press again to go to a link
 DONE) Optimisation functionality (useMemo, callbacks and the like)
 DONE) Add limit to words in summaries
-
-1) Make the NewsSummary component have a different appearance depending on the use case
-3) Add like, comment, share and save functionality
-5) Fix time
-
-
+DONE) Make the NewsSummary component have a different appearance depending on the use case
+DONE) Add like, comment, share and save functionality
+DONE) Fix time
 
 Fix later:
 DONE) Don't copy the api structure of the api in graphql, take what you need yourself
 DONE) Do not leave unused imports
-3) Comments are not neccesary if you have clean code
-4) Go to symfony, it will probably have its own implementations of folder structure
-5) Pass Navigation in a callback
+DONE) Go to symfony, it will probably have its own implementations of folder structure
+DONE) Pass Navigation in a callback
+3) If code unreadable, don't comment, but fix the naming of code. Comments are failures
 6) Use a formater and debugger
+
+
+
+
+1) Move shuffle to helper function file
+2) Time to live su app state eventu
+3) Move News state from screens
+4) Put individual files into folder and name them index.tsx
+5) Make the shuffle algortihm simple, and simple to read / understand
+6) Make code readable from top to bottom
+7) Don't loop over code if not needed (useEffect)
+8) Use more helper function for menial tasks that don't influence the component overall
+9) Instead of usinf find for the articles, you can create a map that would link the id with the article, which would make the process much faster and would allow for a simpler sorting algortihm
+10)
+
+Ask about website end-to-end testing 

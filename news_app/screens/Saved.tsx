@@ -2,8 +2,8 @@ import { StyleSheet, FlatList } from "react-native";
 import { useCallback } from "react";
 
 import { NewsBlock } from "../components/NewsBlock";
-import { useNewsState } from "./NewsStateProvider";
-import { NewsArticle } from "./NewsStateProvider";
+import { useNewsState } from "../components/NewsStateProvider";
+import { NewsArticle } from "../components/NewsStateProvider";
 
 import { RootStackParamList } from "../App";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";

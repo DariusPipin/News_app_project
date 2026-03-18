@@ -3,7 +3,7 @@ import {LinearGradient} from 'react-native-linear-gradient';
 import React, { memo, useCallback } from 'react';
 
 import { getRelativeTimeString } from '../utils/relativeTime';
-import { useNewsState } from '../Screens/NewsStateProvider';
+import { useNewsState } from './NewsStateProvider';
 
 interface Summary {
     id: string;

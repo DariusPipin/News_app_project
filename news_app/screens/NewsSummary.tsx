@@ -4,11 +4,11 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RouteProp } from "@react-navigation/native";
 
 import { SummaryHeader } from "../components/SummaryHeader";
-import { FlatList, ViewToken, StyleSheet } from "react-native";
-import { useCallback, useMemo, useEffect, useRef } from "react";
+import { FlatList, StyleSheet } from "react-native";
+import { useCallback, useMemo } from "react";
 
 import { SummaryBlock } from "../components/SummaryBlock"
-import { useNewsState } from "./NewsStateProvider";
+import { useNewsState } from "../components/NewsStateProvider";
 
 import { NewsBlock } from "../components/NewsBlock";
 
@@ -23,19 +23,15 @@ type NewsItem = {
     url?: string,
 }
 
-const VIEWABILITY_CONFIG = {
-    itemVisiblePercentThreshold: 50,
-};
-
 export function NewsSummary({ navigation, route }: {navigation: NewsSummaryScreenNavigationProp, route: NewsSummaryRouteProp}) {
-    const { apiData, sortedArticles, markScrollPastSeen, markSeen } = useNewsState();
+    const { apiData, sortedArticles } = useNewsState();
     const articleId = route.params.id;
 
-    useEffect(() => {
-        markSeen(articleId);
-    }, [articleId, markSeen]);
-
-    const data = sortedArticles;
+    const data = useMemo(() => {
+        const i = sortedArticles.findIndex((a) => a.id === articleId);
+        if (i === -1) return sortedArticles;
+        return [...sortedArticles.slice(i + 1), ...sortedArticles.slice(0, i)];
+    }, [sortedArticles, articleId]);
 
     const info = useMemo(() => {
         if (apiData?.simplified) {
@@ -96,61 +92,6 @@ export function NewsSummary({ navigation, route }: {navigation: NewsSummaryScree
         );
     }, [info?.id, info?.title, info?.image, info?.text, info?.url, info?.publish_date, navigation]);
 
-    const onViewableItemsChanged = useRef(
-        ({ viewableItems }: { viewableItems: ViewToken[] }) => {
-            const ids = viewableItems
-                .map((v) => (v.item as NewsItem)?.id)
-                .filter((id): id is string => Boolean(id));
-            if (ids.length > 0) markScrollPastSeen(ids);
-        }
-    ).current;
-
-    // const fetchData = async () => {
-    //     const myQuery = `
-    //         query GetSpecificNews($id: ID!) { 
-    //         news_by_id(id: $id) {
-    //             title
-    //             image
-    //             publish_date
-    //             url
-    //             text
-    //             summary 
-    //             }
-    //         }    
-    //         `;
-    //     try {
-    //         // throw Error("Temporary mandatory error to not abuse api calls");
-    //         console.log(route.params.id)
-
-    //         const data = await fetch('http://10.0.2.2:8000/index.php', {
-    //                 method: 'POST',
-    //                 headers: { 'Content-Type': 'application/json' },
-    //                 body: JSON.stringify({
-    //                     query: myQuery,
-    //                     variables: {
-    //                         id: route.params.id
-    //                     }
-    //                 })
-    //             });
-                            
-    //         const json = await data.json();
-
-    //         console.log(json)
-    //         setInfo(json.data);
-            
-    //     } catch(error) {
-    //         if (error instanceof Error) {
-    //             console.log(error);
-    //         }
-
-    //         setInfo(tempOneOffOccurrene);
-    //     }     
-    // }
-
-    // useEffect(() => {
-    //     // fetchData();
-    // }, [route.params.id])
-
     return (
         <SafeAreaView style={styles.container}>
             <SummaryHeader
@@ -163,9 +104,7 @@ export function NewsSummary({ navigation, route }: {navigation: NewsSummaryScree
             data={data}
             renderItem={renderItem}
             keyExtractor={keyExtractor}
-            onViewableItemsChanged={onViewableItemsChanged}
-            viewabilityConfig={VIEWABILITY_CONFIG}
-            removeClippedSubviews={true}
+            removeClippedSubviews
             maxToRenderPerBatch={5}
             windowSize={5}
             initialNumToRender={5}

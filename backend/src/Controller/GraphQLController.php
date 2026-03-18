@@ -16,38 +16,41 @@ final class GraphQLController
     ) {
     }
 
-    #[Route(path: '/', name: 'graphql', methods: ['POST'])]
-    public function __invoke(Request $request): JsonResponse
+    #[Route(path: '/', name: 'graphql', methods: ['POST', 'OPTIONS'])]
+    public function __invoke(Request $request): Response
     {
+        if ($request->isMethod('OPTIONS')) {
+            return $this->withCors(new Response('', Response::HTTP_NO_CONTENT));
+        }
         if (!$request->isMethod('POST')) {
-            return new JsonResponse(
+            return $this->withCors(new JsonResponse(
                 ['errors' => [['message' => 'Method not allowed. Use POST.']]],
                 Response::HTTP_METHOD_NOT_ALLOWED
-            );
+            ));
         }
 
         $rawInput = $request->getContent();
         if ($rawInput === '' || $rawInput === false) {
-            return new JsonResponse(
+            return $this->withCors(new JsonResponse(
                 ['errors' => [['message' => 'No input provided. Send a POST request with a GraphQL query.']]],
                 Response::HTTP_BAD_REQUEST
-            );
+            ));
         }
 
         $input = json_decode($rawInput, true);
         if (json_last_error() !== JSON_ERROR_NONE) {
-            return new JsonResponse(
+            return $this->withCors(new JsonResponse(
                 ['errors' => [['message' => 'Invalid JSON in request body.']]],
                 Response::HTTP_BAD_REQUEST
-            );
+            ));
         }
 
         $query = $input['query'] ?? null;
         if ($query === null || $query === '') {
-            return new JsonResponse(
+            return $this->withCors(new JsonResponse(
                 ['errors' => [['message' => 'The "query" field is missing in your JSON payload.']]],
                 Response::HTTP_BAD_REQUEST
-            );
+            ));
         }
 
         $variables = $input['variables'] ?? null;
@@ -62,6 +65,14 @@ final class GraphQLController
 
         $response = new JsonResponse($output, Response::HTTP_OK);
         $response->setEncodingOptions(JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        return $this->withCors($response);
+    }
+
+    private function withCors(Response $response): Response
+    {
+        $response->headers->set('Access-Control-Allow-Origin', '*');
+        $response->headers->set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+        $response->headers->set('Access-Control-Allow-Headers', 'Content-Type');
         return $response;
     }
 }

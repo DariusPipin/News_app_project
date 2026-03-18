@@ -14,11 +14,11 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { Home } from './Screens/Home';
-import { NewsSummary } from './Screens/NewsSummary';
-import { Saved } from './Screens/Saved';
-import { Comments } from './Screens/Comments';
-import { NewsStateProvider } from './Screens/NewsStateProvider';
+import { Home } from './screens/Home';
+import { NewsSummary } from './screens/NewsSummary';
+import { Saved } from './screens/Saved';
+import { Comments } from './screens/Comments';
+import { NewsStateProvider } from './components/NewsStateProvider';
 
 export type RootStackParamList = {
   'Home': undefined,
